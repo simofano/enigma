@@ -534,12 +534,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- schermo sempre acceso ----------
    Dal primo tocco (play o risposta) chiede al telefono di non spegnere lo schermo finché la pagina è aperta.
    Se si cambia app il telefono toglie il blocco: al ritorno sulla pagina lo richiediamo. */
-let wakeLock = null;
+let wakeLock = null, wakeVideo = null, wantAwake = false;
 async function keepAwake(){
-  if (!('wakeLock' in navigator) || (wakeLock && !wakeLock.released)) return;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  wantAwake = true;
+  if (wakeLock && !wakeLock.released) return;
+  if ('wakeLock' in navigator){
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { if (document.visibilityState === 'visible') setTimeout(keepAwake, 500); });
+      return;
+    } catch (e) {}
+  }
+  // metodo di riserva (telefoni o browser che rifiutano il blocco): un video minuscolo, nero e senza audio, che gira in loop;
+  // finché un video è in riproduzione il telefono non spegne lo schermo.
+  if (!wakeVideo){
+    wakeVideo = document.createElement('video');
+    Object.assign(wakeVideo, {src: 'sveglia.mp4', muted: true, loop: true, playsInline: true});
+    wakeVideo.setAttribute('playsinline', ''); wakeVideo.setAttribute('muted', ''); wakeVideo.setAttribute('aria-hidden', 'true');
+    Object.assign(wakeVideo.style, {position: 'fixed', left: 0, bottom: 0, width: '1px', height: '1px', opacity: .01, pointerEvents: 'none'});
+    document.body.appendChild(wakeVideo);
+  }
+  wakeVideo.play().catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeLock) keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wantAwake) keepAwake(); });
+document.addEventListener('pointerdown', () => { if (wantAwake) keepAwake(); }, {passive: true});   // ogni tocco lo rinnova
 
 const sfx = (() => {
   const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','folla'];
