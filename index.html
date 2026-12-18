@@ -463,7 +463,7 @@ function loop(){
   raf = requestAnimationFrame(loop);
 }
 function play(){
-  sfx.unlock();
+  sfx.unlock(); keepAwake();
   $('#introHint').classList.add('gone');
   show('vPlay'); lineIdx = -2;
   song.currentTime = 0;
@@ -512,7 +512,7 @@ function nextWrong(){   // frase a caso, mai la stessa di prima (anche se la ris
 }
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
-  sfx.unlock();
+  sfx.unlock(); keepAwake();
   const v = norm($('#answer').value);
   if (!v) return;
   if (code(v) === ANSWER_CODE){ $('#answer').blur(); win(); }
@@ -531,6 +531,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
    Suoni veri e gratuiti (cartella suoni/), da Mixkit (licenza Mixkit) e Pixabay (licenza Pixabay):
    uso libero, senza obbligo di citare l'autore. Si suonano con il motore audio del browser,
    così partono al momento giusto anche senza un tocco (basta che l'audio sia stato sbloccato prima). */
+/* ---------- schermo sempre acceso ----------
+   Dal primo tocco (play o risposta) chiede al telefono di non spegnere lo schermo finché la pagina è aperta.
+   Se si cambia app il telefono toglie il blocco: al ritorno sulla pagina lo richiediamo. */
+let wakeLock = null;
+async function keepAwake(){
+  if (!('wakeLock' in navigator) || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeLock) keepAwake(); });
+
 const sfx = (() => {
   const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','coriandoli','folla'];
   let ctx, master; const buf = {};
