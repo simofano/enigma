@@ -528,18 +528,18 @@ $('#form').addEventListener('submit', e => {
 /* ---------- finale: candela, corda, caduta, festa ---------- */
 const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- rumori del finale ----------
-   Tutti creati qui con il motore audio del browser (niente file presi da fuori),
-   tranne il coro della folla che è nel file folla.mp3. */
+   Suoni veri e gratuiti (cartella suoni/), da Mixkit (licenza Mixkit) e Pixabay (licenza Pixabay):
+   uso libero, senza obbligo di citare l'autore. Si suonano con il motore audio del browser,
+   così partono al momento giusto anche senza un tocco (basta che l'audio sia stato sbloccato prima). */
 const sfx = (() => {
-  let ctx, master, noiseBuf, crowdBuf;
+  const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','coriandoli','folla'];
+  let ctx, master; const buf = {};
   function init(){
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    fetch('folla.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko)))
-      .then(b => crowdBuf = b).catch(() => {});
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
+    FILES.forEach(n => fetch('suoni/' + n + '.mp3').then(r => r.arrayBuffer())
+      .then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko))).then(b => buf[n] = b).catch(() => {}));
   }
   function unlock(){   // va chiamata dentro un tocco dell'utente (regola dei telefoni)
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
@@ -547,59 +547,25 @@ const sfx = (() => {
     if (ctx.state !== 'running') ctx.resume();
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start();
   }
-  const now = () => ctx.currentTime;
-  function env(g, t, peak, attack, dur){
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + attack);
-    g.gain.linearRampToValueAtTime(0, t + dur);
+  function play(name, {delay = 0, gain = 1, dur = 0, rate = 1} = {}){
+    if (!ctx || !buf[name]) return;
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf[name]; s.playbackRate.value = rate; g.gain.value = gain;
+    if (dur){ g.gain.setValueAtTime(gain, t + Math.max(0, dur - .3)); g.gain.linearRampToValueAtTime(0, t + dur); }
+    s.connect(g).connect(master); s.start(t); if (dur) s.stop(t + dur + .05);
   }
-  function noise(t, dur, {type = 'bandpass', f = 1000, f2 = null, q = 1, gain = .5, attack = .005} = {}){
-    if (!ctx) return;
-    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
-    const flt = ctx.createBiquadFilter(); flt.type = type; flt.Q.value = q;
-    flt.frequency.setValueAtTime(f, t); if (f2) flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    const g = ctx.createGain(); env(g, t, gain, attack, dur);
-    src.connect(flt).connect(g).connect(master);
-    src.start(t, Math.random() * 1.5); src.stop(t + dur + .05);
-  }
-  function tone(t, dur, {type = 'sine', f = 200, f2 = null, gain = .5, attack = .005} = {}){
-    if (!ctx) return;
-    const o = ctx.createOscillator(); o.type = type;
-    o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    const g = ctx.createGain(); env(g, t, gain, attack, dur);
-    o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
-  }
-  const crackles = (t, span, n, gain, hp = 2500) => {
-    for (let i = 0; i < n; i++){
-      const k = Math.random(), tt = t + Math.pow(k, 1.5) * span;
-      noise(tt, .006 + Math.random() * .014, {type:'highpass', f:hp + Math.random() * 2000, q:.7, gain: gain * (.4 + Math.random() * .6) * (1 - k * .7), attack:.001});
-    }
-  };
   return {
     unlock,
-    whoosh(dur = .8){ if (!ctx) return; noise(now(), dur, {f:400, f2:1600, q:.8, gain:.18, attack:dur * .6}); },
-    ignite(){ if (!ctx) return; const t = now();
-      noise(t, .12, {type:'highpass', f:3000, q:.5, gain:.5, attack:.003});                 // sfregamento del fiammifero
-      noise(t + .08, .5, {f:350, f2:1800, q:.8, gain:.55, attack:.05});                     // fwoomp della fiamma
-      tone(t + .08, .3, {f:90, f2:55, gain:.2, attack:.03}); },
-    burn(ms){ if (!ctx) return; const t = now(), d = ms / 1000;
-      noise(t, d, {f:1100, q:.5, gain:.12, attack:.3});                                      // fruscio della fiamma
-      crackles(t, d, Math.round(d * 22), .45); },                                           // corda che scoppietta
-    snap(){ if (!ctx) return; const t = now();
-      noise(t, .07, {type:'lowpass', f:2500, q:.7, gain:.8, attack:.001});
-      tone(t, .14, {type:'triangle', f:240, f2:70, gain:.35, attack:.001}); },
-    thud(){ if (!ctx) return; const t = now();
-      tone(t, .38, {f:120, f2:38, gain:1, attack:.002});
-      noise(t, .18, {type:'lowpass', f:500, q:.7, gain:.6, attack:.001}); },
-    cork(){ if (!ctx) return; const t = now();
-      tone(t, .08, {f:380, f2:1300, gain:.4, attack:.002});
-      noise(t, .05, {type:'highpass', f:2000, q:.7, gain:.35, attack:.001}); },
-    popper(delay = 0){ if (!ctx) return; const t = now() + delay;
-      noise(t, .1, {type:'lowpass', f:3500, q:.6, gain:.95, attack:.001});                  // pum! del tubo
-      tone(t, .2, {f:170, f2:50, gain:.75, attack:.001});
-      crackles(t + .04, 1.5, 45, .35, 3500); },                                             // coriandoli che scoppiettano
-    crowd(){ if (!ctx || !crowdBuf) return;
-      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = crowdBuf; g.gain.value = .75;
-      s.connect(g).connect(master); s.start(); }
+    arrivo(){ play('arrivo', {gain:.7}); },                       // la candela arriva
+    ignite(){ play('fiammifero', {gain:.9}); },                  // la candela si accende
+    burn(ms){ play('fuoco', {gain:.9, dur: ms / 1000}); },       // la fiamma brucia la corda
+    snap(){ play('corda', {gain:1}); },                          // la corda si spezza
+    caduta(){ play('caduta', {gain:.6}); },                      // il pacco cade
+    thud(){ play('tonfo', {gain:1}); },                          // il pacco tocca terra
+    cork(){ play('coperchio', {gain:.8}); },                     // il coperchio salta
+    popper(delay = 0){ play('popper', {delay, gain:.9, rate: .95 + Math.random() * .1}); },   // sparacoriandoli
+    voce(){ if (!buf.mostro) return false; play('mostro', {gain:1}); return true; },   // voce del mostro
+    crowd(){ play('folla', {gain:.8, delay:.15}); play('coriandoli', {gain:.7}); }           // festa
   };
 })();
 
@@ -621,7 +587,7 @@ async function win(){
     {opacity:1, offset:.35, transform:`translate(-90px, ${(sc.height - cy) * .35}px) rotate(10deg)`},
     {opacity:1, transform:'translate(-14px,0) rotate(38deg)'}
   ], {duration: reduce ? 10 : 1800, easing:'cubic-bezier(.3,.7,.2,1)', fill:'forwards'});
-  sfx.whoosh(1.2);
+  sfx.arrivo();
   await wait(1500); sfx.ignite();
   await wait(400);
   // si avvicina e brucia
@@ -656,7 +622,7 @@ async function win(){
   ropeBottom.animate([{opacity:1},{opacity:0}], {duration:600, delay:250, fill:'forwards'});
   shadow.animate([{transform:'translateX(-50%) scale(.35)', opacity:.25},{transform:'translateX(-50%) scale(1.1)', opacity:.7}],
     {duration: 650 + d * .9, easing:'cubic-bezier(.5,0,.9,.4)', fill:'forwards'});
-  sfx.whoosh((650 + d * .9) / 1000);
+  sfx.caduta();
   await fall.finished;
 
   // atterraggio
@@ -834,11 +800,29 @@ async function monsterTalk(){
     {duration:450, easing:'ease-out'});
   await wait(350);
   m.classList.add('talking'); mTalking = true; mv.next = 0;
-  for (const c of chars){
-    c.classList.add('on');
-    const ch = c.textContent;
-    await wait(ch === ' ' ? 30 : /[…!:,]/.test(ch) ? 260 : 55);
-    if (c.parentElement.lastElementChild === c && c.closest('.l').lastElementChild.contains(c)) await wait(250);
+  if (sfx.voce()){
+    // con la voce: ogni parola compare lettera per lettera mentre viene pronunciata (tempi misurati sul file suoni/mostro.mp3)
+    const T = [[0,.44],[.44,.88],[.92,1.28],[1.28,1.70],[2.0,2.1],[2.1,2.58],[2.58,3.03],[3.26,3.52],[3.52,3.74],[3.74,4.12]];
+    const words = []; let cur = [];
+    let line = null;
+    for (const c of chars){ const l = c.closest('.l'); if (c.textContent === ' ' || l !== line){ if (cur.length) words.push(cur); cur = []; } line = l; if (c.textContent !== ' ') cur.push(c); }
+    if (cur.length) words.push(cur);
+    const t0 = performance.now(), at = sec => wait(Math.max(0, t0 + sec * 1000 - performance.now()));
+    for (let w = 0; w < words.length; w++){
+      const [a, e] = T[Math.min(w, T.length - 1)];
+      await at(a); mTalking = true; mv.next = 0;
+      for (let k = 0; k < words[w].length; k++){ await at(a + (e - a) * k / words[w].length); words[w][k].classList.add('on'); }
+      await at(e); if (w + 1 < words.length && T[w + 1] && T[w + 1][0] - e > .15) mTalking = false;   // nelle pause sta fermo
+    }
+    chars.forEach(c => c.classList.add('on'));
+    await at(4.3);
+  } else {
+    for (const c of chars){
+      c.classList.add('on');
+      const ch = c.textContent;
+      await wait(ch === ' ' ? 30 : /[…!:,]/.test(ch) ? 260 : 55);
+      if (c.parentElement.lastElementChild === c && c.closest('.l').lastElementChild.contains(c)) await wait(250);
+    }
   }
   m.classList.remove('talking'); mTalking = false;
   Object.assign(mv, {fx: mv.x, fy: mv.y, tx: 0, ty: 0, start: performance.now(), dur: 120});   // ultimo scatto al centro, poi fermo
