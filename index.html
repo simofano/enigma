@@ -74,10 +74,10 @@
   .tag::before{content:"";position:absolute;left:8%;top:50%;width:9%;aspect-ratio:1;border-radius:50%;background:#c9b9a0;transform:translateY(-50%)}
   #glow{position:absolute;left:50%;bottom:50%;width:240%;aspect-ratio:1;transform:translate(-50%,50%) scale(0);border-radius:50%;
     background:radial-gradient(circle,rgba(255,226,140,.9) 0%,rgba(255,190,80,.35) 35%,rgba(255,190,80,0) 70%);pointer-events:none;z-index:-1}
-  #shadow{position:absolute;left:50%;width:140px;height:18px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(8px);
-    transform:translateX(-50%) scale(.35);opacity:.25}
+  #shadow{position:absolute;left:50%;width:140px;height:22px;border-radius:50%;background:rgba(0,0,0,.8);filter:blur(6px);
+    transform:translateX(-50%) scale(.8);opacity:.7}
   #floor{position:absolute;left:50%;bottom:6px;width:80%;height:40px;transform:translateX(-50%);border-radius:50%;
-    background:radial-gradient(closest-side,rgba(255,207,107,.14),rgba(255,207,107,0))}
+    background:radial-gradient(closest-side,rgba(255,207,107,.26),rgba(255,207,107,0))}
 
   /* scritta iniziale, in mezzo allo schermo tra il pacco e il tasto play */
   #introHint{position:absolute;left:16px;right:16px;bottom:9%;text-align:center;z-index:4;pointer-events:none;
@@ -383,7 +383,7 @@ function tick(now){
     swing.style.transform = `rotate(${th}rad)`;
     giftInner.style.transform = `rotate(${lag}rad)`;
     const sx = -Math.sin(th) * (L + BW * .5);   // rotazione positiva = pacco a sinistra: l'ombra lo segue
-    shadow.style.transform = `translateX(calc(-50% + ${sx}px)) scale(${.35 + .1*Math.cos(th)})`;
+    shadow.style.transform = `translateX(calc(-50% + ${sx}px)) scale(${.7 + .1*Math.cos(th)})`;
   }
   requestAnimationFrame(tick);
 }
@@ -462,9 +462,9 @@ function loop(){
   if (song.duration) prog.style.width = (t / song.duration * 100) + '%';
   raf = requestAnimationFrame(loop);
 }
-/* Sfumatura: la musica cala in 2 secondi e poi si ferma, tornando all'inizio.
+/* Sfumatura: la musica cala in 1 secondo e poi si ferma, tornando all'inizio.
    Su iPhone il volume dell'audio non si può cambiare dalla pagina: lì la canzone passa dal motore audio (sfx.route). */
-const FADE_MS = 2000;
+const FADE_MS = 1000;
 let volumeOk = true, songGain = null, fadeTimer = 0;
 song.volume = .5;
 setTimeout(() => { volumeOk = song.volume < .9; song.volume = 1; }, 60);
@@ -482,7 +482,7 @@ function fadeOut(){
 function play(){
   sfx.unlock(); keepAwake();
   if (!volumeOk && !songGain) songGain = sfx.route(song);
-  cancelFade();
+  cancelFade(); sfx.hush();
   $('#introHint').classList.add('gone');
   show('vPlay'); lineIdx = -2;
   song.currentTime = 0;
@@ -586,7 +586,7 @@ const sfx = (() => {
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
-    FILES.forEach(n => fetch('suoni/' + n + '.mp3?v=2').then(r => r.arrayBuffer())
+    FILES.forEach(n => fetch('suoni/' + n + '.mp3?v=3').then(r => r.arrayBuffer())
       .then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko))).then(b => buf[n] = b).catch(() => {}));
   }
   function unlock(){   // va chiamata dentro un tocco dell'utente (regola dei telefoni)
@@ -601,6 +601,12 @@ const sfx = (() => {
     s.buffer = buf[name]; s.playbackRate.value = rate; g.gain.value = gain;
     if (dur){ g.gain.setValueAtTime(gain, t + Math.max(0, dur - .3)); g.gain.linearRampToValueAtTime(0, t + dur); }
     s.connect(g).connect(master); s.start(t); if (dur) s.stop(t + dur + .05);
+    return {s, g};
+  }
+  let fail = null;   // trombetta in corso: si sfuma in fretta se arriva un altro tentativo, la canzone o il finale
+  function hush(){
+    if (!fail) return;
+    const t = ctx.currentTime; fail.g.gain.setTargetAtTime(0, t, .04); fail.s.stop(t + .25); fail = null;
   }
   // fa passare la canzone dal motore audio, per poterne regolare il volume (iPhone)
   function route(el){
@@ -610,7 +616,8 @@ const sfx = (() => {
   document.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume(); });
   return {
     unlock, route,
-    wrong(){ play('errore', {gain:.8}); },                       // risposta sbagliata
+    hush,
+    wrong(){ hush(); fail = play('errore', {gain:.8}); },        // risposta sbagliata: trombetta del fallimento
     arrivo(){ play('arrivo', {gain:.7}); },                       // la candela arriva
     ignite(){ play('fiammifero', {gain:.9}); },                  // la candela si accende
     burn(ms){ play('fuoco', {gain:.9, dur: ms / 1000}); },       // la fiamma brucia la corda
@@ -625,7 +632,7 @@ const sfx = (() => {
 })();
 
 async function win(){
-  show(null); fadeOut(); $('#introHint').classList.add('gone');
+  show(null); fadeOut(); sfx.hush(); $('#introHint').classList.add('gone');
   stopping = true;
   await wait(1700);
   physics = false; swing.style.transition = 'transform .6s var(--ease-out)'; swing.style.transform = 'rotate(0rad)';
@@ -675,7 +682,7 @@ async function win(){
     {transform:`translateY(${d}px) rotate(4deg)`}
   ], {duration: 650 + d * .9, easing:'cubic-bezier(.5,0,.9,.4)', fill:'forwards'});
   ropeBottom.animate([{opacity:1},{opacity:0}], {duration:600, delay:250, fill:'forwards'});
-  shadow.animate([{transform:'translateX(-50%) scale(.35)', opacity:.25},{transform:'translateX(-50%) scale(1.1)', opacity:.7}],
+  shadow.animate([{transform:'translateX(-50%) scale(.8)', opacity:.7},{transform:'translateX(-50%) scale(1.2)', opacity:.9}],
     {duration: 650 + d * .9, easing:'cubic-bezier(.5,0,.9,.4)', fill:'forwards'});
   sfx.caduta();
   await fall.finished;
