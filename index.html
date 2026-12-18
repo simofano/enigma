@@ -128,6 +128,9 @@
     background:linear-gradient(180deg,#ffe29a,var(--gold) 55%,var(--gold2));box-shadow:0 8px 22px rgba(247,165,49,.35)}
   .btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
   .btn:active{transform:scale(.95)}
+  .btn.sm{padding:10px 16px;font-size:14px}
+  .btn[hidden]{display:none}
+  .ctrls{gap:8px}
   .pop{opacity:0;animation:popIn .6s var(--ease-out) forwards}
   .pop:nth-child(2){animation-delay:.12s}
   @keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
@@ -217,7 +220,11 @@
     </div>
     <div class="eq" id="eq"><span></span><span></span><span></span><span></span></div>
     <div class="bar"><i id="prog"></i></div>
-    <button class="link" id="pauseBtn">Pausa</button>
+    <div class="btns ctrls">
+      <button class="btn ghost sm" id="pauseBtn">❚❚ Pausa</button>
+      <button class="btn ghost sm" id="restartBtn">↺ Ricomincia</button>
+      <button class="btn sm" id="gotItPlayBtn" hidden>Ho capito!</button>
+    </div>
   </div>
 
   <div class="view" id="vEnd">
@@ -371,11 +378,14 @@ function play(){
   show('vPlay'); lineIdx = -2;
   song.currentTime = 0;
   const p = song.play(); if (p) p.catch(() => {});
-  $('#vPlay').classList.remove('paused'); $('#pauseBtn').textContent = 'Pausa';
+  $('#vPlay').classList.remove('paused'); $('#pauseBtn').textContent = '❚❚ Pausa';
+  $('#gotItPlayBtn').hidden = !heardOnce;
   cancelAnimationFrame(raf); loop();
   nudge(.5);
 }
+let heardOnce = false;   // "Ho capito" durante la canzone compare solo dopo il primo ascolto completo
 song.addEventListener('ended', () => {
+  heardOnce = true;
   cancelAnimationFrame(raf);
   show('vEnd');
   document.querySelectorAll('#endBtns .btn').forEach(b => { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
@@ -384,10 +394,13 @@ $('#playBtn').addEventListener('click', play);
 $('#againBtn').addEventListener('click', play);
 $('#answerAgainBtn').addEventListener('click', play);
 $('#pauseBtn').addEventListener('click', () => {
-  if (song.paused){ song.play(); $('#pauseBtn').textContent = 'Pausa'; $('#vPlay').classList.remove('paused'); }
-  else { song.pause(); $('#pauseBtn').textContent = 'Riprendi'; $('#vPlay').classList.add('paused'); }
+  if (song.paused){ song.play(); $('#pauseBtn').textContent = '❚❚ Pausa'; $('#vPlay').classList.remove('paused'); }
+  else { song.pause(); $('#pauseBtn').textContent = '▶ Riprendi'; $('#vPlay').classList.add('paused'); }
 });
-$('#gotItBtn').addEventListener('click', () => { show('vAnswer'); setTimeout(() => $('#answer').focus(), 450); });
+$('#restartBtn').addEventListener('click', play);
+function toAnswer(){ song.pause(); cancelAnimationFrame(raf); show('vAnswer'); setTimeout(() => $('#answer').focus(), 450); }
+$('#gotItBtn').addEventListener('click', toAnswer);
+$('#gotItPlayBtn').addEventListener('click', toAnswer);
 
 /* ---------- testo completo ---------- */
 $('#lyricsText').innerHTML = LYRICS.map(l => l[2].map(x => x[0]).join(' ')).join('<br>');
