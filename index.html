@@ -275,7 +275,7 @@
   </div>
 
   <div class="view win" id="vWin">
-    <div id="bubble" data-lines='[["Grande ",["Fede!","fede"]],["50 anni: un esperimento riuscito…"],[["PIÙ O MENO","pom"]]]'></div>
+    <div id="bubble" data-lines='[["Grande ",["Fede!","fede"]],["Ben 50 anni di evoluzione…"],["e guarda come ",["TI SEI RIDOTTO!","pom"]]]'></div>
     <div class="talkrow">
       <div id="monster"><img src="mostro.png" alt="Il mostriciattolo verde" draggable="false"></div>
       <div class="side">
@@ -587,7 +587,7 @@ const sfx = (() => {
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
-    FILES.forEach(n => fetch('suoni/' + n + '.mp3?v=3').then(r => r.arrayBuffer())
+    FILES.forEach(n => fetch('suoni/' + n + '.mp3?v=4').then(r => r.arrayBuffer())
       .then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko))).then(b => buf[n] = b).catch(() => {}));
   }
   function unlock(){   // va chiamata dentro un tocco dell'utente (regola dei telefoni)
@@ -865,7 +865,7 @@ async function monsterTalk(){
   m.classList.add('talking'); mTalking = true; mv.next = 0;
   if (sfx.voce()){
     // con la voce: ogni parola compare lettera per lettera mentre viene pronunciata (tempi misurati sul file suoni/mostro.mp3)
-    const T = [[0,.44],[.44,.88],[.92,1.28],[1.28,1.70],[2.0,2.1],[2.1,2.58],[2.58,3.03],[3.26,3.52],[3.52,3.74],[3.74,4.12]];
+    const T = [[.03,.37],[.37,.94],[1.07,1.23],[1.23,1.61],[1.61,1.91],[1.91,2.01],[2.01,2.75],[2.90,2.99],[2.99,3.37],[3.37,3.49],[3.49,3.65],[3.65,3.81],[3.81,4.40]];
     const words = []; let cur = [];
     let line = null;
     for (const c of chars){ const l = c.closest('.l'); if (c.textContent === ' ' || l !== line){ if (cur.length) words.push(cur); cur = []; } line = l; if (c.textContent !== ' ') cur.push(c); }
@@ -875,10 +875,10 @@ async function monsterTalk(){
       const [a, e] = T[Math.min(w, T.length - 1)];
       await at(a); mTalking = true; mv.next = 0;
       for (let k = 0; k < words[w].length; k++){ await at(a + (e - a) * k / words[w].length); words[w][k].classList.add('on'); }
-      await at(e); if (w + 1 < words.length && T[w + 1] && T[w + 1][0] - e > .15) mTalking = false;   // nelle pause sta fermo
+      await at(e); if (w + 1 < words.length && T[w + 1] && T[w + 1][0] - e > .1) mTalking = false;   // nelle pause sta fermo
     }
     chars.forEach(c => c.classList.add('on'));
-    await at(4.3);
+    await at(4.55);
   } else {
     for (const c of chars){
       c.classList.add('on');
