@@ -157,7 +157,7 @@
   #answer::placeholder{color:rgba(243,236,255,.45)}
   .shake{animation:shake .5s}
   @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
-  #msg{grid-column:1;min-height:24px;font-size:17px;font-weight:800;color:#ffb3c0;text-align:center;transition:opacity .3s}
+  #msg{grid-column:1/-1;min-height:24px;font-size:17px;font-weight:800;color:#ffb3c0;text-align:center;transition:opacity .3s}
   .link{background:none;border:0;color:var(--muted);font:600 14px Nunito,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
   /* mostriciattolo che parla */
@@ -382,7 +382,7 @@ function tick(now){
     lag += ((-w * .12) - lag) * Math.min(1, dt * 6);
     swing.style.transform = `rotate(${th}rad)`;
     giftInner.style.transform = `rotate(${lag}rad)`;
-    const sx = Math.sin(th) * (L + BW * .5);
+    const sx = -Math.sin(th) * (L + BW * .5);   // rotazione positiva = pacco a sinistra: l'ombra lo segue
     shadow.style.transform = `translateX(calc(-50% + ${sx}px)) scale(${.35 + .1*Math.cos(th)})`;
   }
   requestAnimationFrame(tick);
@@ -462,8 +462,27 @@ function loop(){
   if (song.duration) prog.style.width = (t / song.duration * 100) + '%';
   raf = requestAnimationFrame(loop);
 }
+/* Sfumatura: la musica cala in 2 secondi e poi si ferma, tornando all'inizio.
+   Su iPhone il volume dell'audio non si può cambiare dalla pagina: lì la canzone passa dal motore audio (sfx.route). */
+const FADE_MS = 2000;
+let volumeOk = true, songGain = null, fadeTimer = 0;
+song.volume = .5;
+setTimeout(() => { volumeOk = song.volume < .9; song.volume = 1; }, 60);
+function setVolume(v){ if (songGain) songGain.gain.value = v; else song.volume = v; }
+function cancelFade(){ clearInterval(fadeTimer); fadeTimer = 0; setVolume(1); }
+function fadeOut(){
+  if (song.paused || fadeTimer) return;
+  const t0 = performance.now();
+  fadeTimer = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / FADE_MS);
+    setVolume((1 - k) * (1 - k));
+    if (k === 1){ song.pause(); song.currentTime = 0; cancelFade(); }
+  }, 30);
+}
 function play(){
   sfx.unlock(); keepAwake();
+  if (!volumeOk && !songGain) songGain = sfx.route(song);
+  cancelFade();
   $('#introHint').classList.add('gone');
   show('vPlay'); lineIdx = -2;
   song.currentTime = 0;
@@ -475,6 +494,7 @@ function play(){
 }
 let heardOnce = false;   // "Ho capito" durante la canzone compare solo dopo il primo ascolto completo
 song.addEventListener('ended', () => {
+  if (fadeTimer){ cancelFade(); return; }   // finita mentre sfumava: siamo già in un'altra schermata
   heardOnce = true;
   cancelAnimationFrame(raf);
   show('vEnd');
@@ -486,14 +506,14 @@ $('#answerAgainBtn').addEventListener('click', play);
 /* Stop: ferma la canzone e la riporta all'inizio (niente pausa, così non si può fermare per leggere).
    Da fermo il bottone diventa Play e fa ripartire la canzone da capo. */
 $('#stopBtn').addEventListener('click', () => {
-  if (!song.paused){
-    song.pause(); song.currentTime = 0; cancelAnimationFrame(raf);
+  if (!song.paused && !fadeTimer){
+    fadeOut(); cancelAnimationFrame(raf);
     lineIdx = -2; shownIdx = -1; prevIdx = -1; clearTimeout(lastLineTimer); clearOld(false);
     curLine.innerHTML = NOTES; prog.style.width = '0%';
     $('#stopBtn').textContent = '▶ Play'; $('#vPlay').classList.add('paused');
   } else play();
 });
-function toAnswer(){ song.pause(); cancelAnimationFrame(raf); show('vAnswer'); setTimeout(() => $('#answer').focus(), 450); }
+function toAnswer(){ fadeOut(); cancelAnimationFrame(raf); show('vAnswer'); setTimeout(() => $('#answer').focus(), 450); }
 $('#gotItBtn').addEventListener('click', toAnswer);
 $('#gotItPlayBtn').addEventListener('click', toAnswer);
 
@@ -520,7 +540,7 @@ $('#form').addEventListener('submit', e => {
     const f = $('#form'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
     const msg = $('#msg'); msg.textContent = nextWrong();
     msg.animate([{opacity:0, transform:'translateY(6px) scale(.9)'}, {opacity:1, transform:'none'}], {duration:300, easing:'ease-out'});
-    nudge(1.4);
+    sfx.wrong(); nudge(1.4);
     if (navigator.vibrate) navigator.vibrate(120);
   }
 });
@@ -560,7 +580,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 document.addEventListener('pointerdown', () => { if (wantAwake) keepAwake(); }, {passive: true});   // ogni tocco lo rinnova
 
 const sfx = (() => {
-  const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','folla'];
+  const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','folla','errore'];
   let ctx, master; const buf = {};
   function init(){
     if (ctx) return;
@@ -582,8 +602,15 @@ const sfx = (() => {
     if (dur){ g.gain.setValueAtTime(gain, t + Math.max(0, dur - .3)); g.gain.linearRampToValueAtTime(0, t + dur); }
     s.connect(g).connect(master); s.start(t); if (dur) s.stop(t + dur + .05);
   }
+  // fa passare la canzone dal motore audio, per poterne regolare il volume (iPhone)
+  function route(el){
+    if (!ctx) return null;
+    const g = ctx.createGain(); ctx.createMediaElementSource(el).connect(g); g.connect(ctx.destination); return g;
+  }
+  document.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume(); });
   return {
-    unlock,
+    unlock, route,
+    wrong(){ play('errore', {gain:.8}); },                       // risposta sbagliata
     arrivo(){ play('arrivo', {gain:.7}); },                       // la candela arriva
     ignite(){ play('fiammifero', {gain:.9}); },                  // la candela si accende
     burn(ms){ play('fuoco', {gain:.9, dur: ms / 1000}); },       // la fiamma brucia la corda
@@ -598,7 +625,7 @@ const sfx = (() => {
 })();
 
 async function win(){
-  show(null); song.pause(); $('#introHint').classList.add('gone');
+  show(null); fadeOut(); $('#introHint').classList.add('gone');
   stopping = true;
   await wait(1700);
   physics = false; swing.style.transition = 'transform .6s var(--ease-out)'; swing.style.transform = 'rotate(0rad)';
