@@ -30,19 +30,14 @@
   .orb.b{width:45vmax;height:45vmax;background:#e2445c;right:-18vmax;top:-10%;opacity:.22;animation:drift 22s ease-in-out infinite alternate-reverse}
   @keyframes drift{to{transform:translate(8vmax,-6vmax) scale(1.1)}}
 
-  header{position:relative;z-index:2;text-align:center;padding:18px 16px 0;opacity:0;animation:fadeDown 1.2s .2s var(--ease-out) forwards}
-  header .kicker{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold)}
-  header h1{font-family:Fraunces,serif;font-weight:600;font-size:clamp(26px,7.5vw,40px);line-height:1.05;margin-top:6px}
-  header h1 em{font-style:italic;font-weight:500;color:var(--gold)}
-  @keyframes fadeDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
   @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
   /* ---------- SCENA ---------- */
   #scene{position:relative;z-index:1;flex:1 1 auto;min-height:0}
-  .beam{position:absolute;top:14px;left:50%;width:min(62vw,280px);height:16px;transform:translateX(-50%);
+  .beam{position:absolute;top:24px;left:50%;width:min(62vw,280px);height:16px;transform:translateX(-50%);
     background:linear-gradient(#8a5a35,#5b3a22);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.15)}
-  .hook{position:absolute;top:22px;left:50%;width:18px;height:18px;margin-left:-9px;border:4px solid #c9c2d8;border-top-color:transparent;border-radius:50%}
-  #swing{position:absolute;top:34px;left:50%;width:0;transform-origin:0 0;will-change:transform}
+  .hook{position:absolute;top:32px;left:50%;width:18px;height:18px;margin-left:-9px;border:4px solid #c9c2d8;border-top-color:transparent;border-radius:50%}
+  #swing{position:absolute;top:44px;left:50%;width:0;transform-origin:0 0;will-change:transform}
   .rope{position:absolute;left:-3px;width:6px;border-radius:3px;
     background:repeating-linear-gradient(160deg,#d9b98a 0 4px,#a98457 4px 7px);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
   #ropeTop{top:0}
@@ -174,10 +169,6 @@
 <canvas id="stars"></canvas>
 <div class="orb a"></div><div class="orb b"></div>
 
-<header>
-  <div class="kicker">Un enigma per</div>
-  <h1>Federico, <em>50</em> anni</h1>
-</header>
 
 <main id="scene">
   <div id="floor"></div>
@@ -216,7 +207,7 @@
     <button id="playBtn" aria-label="Ascolta la canzone">
       <svg viewBox="0 0 24 24"><path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5Z"/></svg>
     </button>
-    <p class="hint">Alza il volume e premi play: la canzone nasconde un indovinello.</p>
+    <p class="hint">Alza il volume e premi play</p>
   </div>
 
   <div class="view" id="vPlay">
@@ -313,7 +304,7 @@ function layout(){
   BW = Math.round(Math.min(130, Math.max(90, sc.height * .28, innerWidth * .26)));
   BW = Math.min(BW, Math.round(sc.height * .34));
   document.documentElement.style.setProperty('--bw', BW + 'px');
-  L = Math.max(90, Math.round(sc.height * .7 - 34 - BW * 1.02));
+  L = Math.max(90, Math.round(sc.height * .7 - 44 - BW * 1.02));
   burnY = Math.max(30, Math.round(L - BW * .2 - 95));
   if (!cut){
     ropeTop.style.height = burnY + 'px';
