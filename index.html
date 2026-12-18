@@ -91,9 +91,11 @@
   @keyframes halo{to{transform:scale(1.15);opacity:.8}}
 
   /* ---------- PANNELLO ---------- */
-  #panel{position:relative;z-index:3;flex:0 0 auto;min-height:238px;padding:8px 20px 22px}
+  #panel{position:relative;z-index:3;flex:0 0 auto;min-height:276px;padding:8px 20px 22px}
   .view{position:absolute;inset:8px 20px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
     opacity:0;transform:translateY(16px);pointer-events:none;visibility:hidden;transition:opacity .6s var(--ease-out),transform .6s var(--ease-out),visibility 0s .6s}
+  .view > *{flex-shrink:0}
+  #vPlay{gap:10px}
   .view.show{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition-delay:0s}
   .hint{font-size:15px;color:var(--muted);text-align:center;max-width:320px;line-height:1.4}
 
@@ -107,8 +109,8 @@
   #playBtn svg{width:34px;height:34px;margin-left:5px;fill:#5a2a12}
 
   /* sottotitoli */
-  #subs{width:100%;max-width:520px;text-align:center;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
-  #prevLine{font-size:15px;color:rgba(243,236,255,.38);min-height:21px;transition:opacity .4s}
+  #subs{width:100%;max-width:520px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+  #prevLine{font-size:15px;color:rgba(243,236,255,.38);min-height:21px;transition:opacity .4s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #curLine{font-family:Fraunces,serif;font-weight:600;font-size:clamp(22px,6.4vw,30px);line-height:1.22;min-height:76px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 .28em}
   #curLine .w{opacity:.25;transform:translateY(6px);display:inline-block;transition:opacity .35s, transform .45s var(--ease-out), color .35s, text-shadow .35s}
   #curLine .w.on{opacity:1;transform:none;color:var(--cream);text-shadow:0 0 18px rgba(255,207,107,.45)}
@@ -128,7 +130,7 @@
     background:linear-gradient(180deg,#ffe29a,var(--gold) 55%,var(--gold2));box-shadow:0 8px 22px rgba(247,165,49,.35)}
   .btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
   .btn:active{transform:scale(.95)}
-  .btn.sm{padding:10px 16px;font-size:14px}
+  .btn.sm{padding:9px 12px;font-size:14px}
   .btn[hidden]{display:none}
   .ctrls{gap:8px}
   .pop{opacity:0;animation:popIn .6s var(--ease-out) forwards}
@@ -164,7 +166,7 @@
   .balloon .b::after{content:"";position:absolute;bottom:-6px;left:50%;margin-left:-5px;border:5px solid transparent;border-bottom-color:var(--c);transform:rotate(180deg)}
   .balloon .str{width:1.5px;height:90px;margin:4px auto 0;background:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,0))}
 
-  @media (min-height:760px){ #panel{min-height:270px} }
+  @media (min-height:760px){ #panel{min-height:290px} }
   @media (prefers-reduced-motion:reduce){ .orb{animation:none} }
 </style>
 </head>
