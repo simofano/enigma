@@ -542,13 +542,13 @@ async function keepAwake(){
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeLock) keepAwake(); });
 
 const sfx = (() => {
-  const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','coriandoli','folla'];
+  const FILES = ['mostro','arrivo','fiammifero','fuoco','corda','caduta','tonfo','coperchio','popper','folla'];
   let ctx, master; const buf = {};
   function init(){
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
-    FILES.forEach(n => fetch('suoni/' + n + '.mp3').then(r => r.arrayBuffer())
+    FILES.forEach(n => fetch('suoni/' + n + '.mp3?v=2').then(r => r.arrayBuffer())
       .then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko))).then(b => buf[n] = b).catch(() => {}));
   }
   function unlock(){   // va chiamata dentro un tocco dell'utente (regola dei telefoni)
@@ -575,7 +575,7 @@ const sfx = (() => {
     cork(){ play('coperchio', {gain:.8}); },                     // il coperchio salta
     popper(delay = 0){ play('popper', {delay, gain:.9, rate: .95 + Math.random() * .1}); },   // sparacoriandoli
     voce(){ if (!buf.mostro) return false; play('mostro', {gain:1}); return true; },   // voce del mostro
-    crowd(){ play('folla', {gain:.8, delay:.15}); play('coriandoli', {gain:.7}); }           // festa
+    crowd(){ play('folla', {gain:1, delay:.1}); }                                           // festa: la folla esulta
   };
 })();
 
