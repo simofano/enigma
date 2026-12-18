@@ -26,9 +26,12 @@
   }
   #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
   .orb{position:fixed;border-radius:50%;filter:blur(60px);opacity:.35;pointer-events:none;z-index:0}
-  .orb.a{width:55vmax;height:55vmax;background:#7b3fe4;left:-20vmax;top:30%;animation:drift 18s ease-in-out infinite alternate}
-  .orb.b{width:45vmax;height:45vmax;background:#e2445c;right:-18vmax;top:-10%;opacity:.22;animation:drift 22s ease-in-out infinite alternate-reverse}
-  @keyframes drift{to{transform:translate(8vmax,-6vmax) scale(1.1)}}
+  .orb.a{width:55vmax;height:55vmax;background:#7b3fe4;left:-20vmax;top:30%;animation:drift 22s ease-in-out infinite alternate}
+  .orb.b{width:45vmax;height:45vmax;background:#e2445c;right:-18vmax;top:-10%;opacity:.22;animation:drift2 26s ease-in-out infinite alternate}
+  .orb.c{width:40vmax;height:40vmax;background:#1fa4c9;right:-15vmax;bottom:-15vmax;opacity:.16;animation:drift3 30s ease-in-out infinite alternate}
+  @keyframes drift{50%{transform:translate(14vmax,-4vmax) scale(1.15)}to{transform:translate(6vmax,-14vmax) scale(.95)}}
+  @keyframes drift2{50%{transform:translate(-12vmax,10vmax) scale(1.2)}to{transform:translate(-4vmax,18vmax) scale(1)}}
+  @keyframes drift3{50%{transform:translate(-14vmax,-10vmax) scale(1.1)}to{transform:translate(-22vmax,-2vmax) scale(1.25)}}
 
   @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
@@ -191,7 +194,7 @@
 </head>
 <body>
 <canvas id="stars"></canvas>
-<div class="orb a"></div><div class="orb b"></div>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
 
 
 <main id="scene">
@@ -311,17 +314,29 @@ const $ = s => document.querySelector(s);
 const song = $('#song');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- cielo stellato ---------- */
+/* ---------- cielo stellato in movimento ----------
+   Tre "strati" di stelle che scorrono piano verso sinistra a velocità diverse (le più vicine sono
+   più grandi e più veloci: effetto profondità) e scintillano. */
 (() => {
-  const c = $('#stars'), x = c.getContext('2d'); let st = [];
-  const size = () => { c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
-    st = Array.from({length: Math.round(innerWidth*innerHeight/3500)}, () => ({x:Math.random()*c.width, y:Math.random()*c.height,
-      r:(Math.random()*1.3+.3)*devicePixelRatio, p:Math.random()*6.28, s:.5+Math.random()*1.5})); };
+  const c = $('#stars'), x = c.getContext('2d'); let st = [], dpr = 1, W = 0, H = 0;
+  const LAYERS = [{v:1.6, r:[.3,.8], a:.55}, {v:3.6, r:[.6,1.2], a:.8}, {v:7.2, r:[1,1.8], a:1}];
+  const size = () => { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    st = Array.from({length: Math.round(W*H/2600)}, () => { const L = LAYERS[Math.random() < .55 ? 0 : Math.random() < .7 ? 1 : 2];
+      return {x:Math.random()*W, y:Math.random()*H, L, r:L.r[0] + Math.random()*(L.r[1]-L.r[0]), p:Math.random()*6.28, s:.5+Math.random()*1.5}; }); };
   size(); addEventListener('resize', size);
-  (function draw(t){ x.clearRect(0,0,c.width,c.height);
-    for (const s of st){ x.globalAlpha = .25 + .75*Math.abs(Math.sin(s.p + t/1000*s.s*.6)); x.fillStyle='#fff';
-      x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.283); x.fill(); }
-    requestAnimationFrame(draw); })(0);
+  let last = performance.now();
+  (function draw(t){
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    x.clearRect(0, 0, W, H);
+    for (const s of st){
+      if (!reduce){ s.x -= s.L.v * dt; s.y += s.L.v * .18 * dt;
+        if (s.x < -3){ s.x = W + 3; s.y = Math.random()*H; } if (s.y > H + 3) s.y = -3; }
+      x.globalAlpha = s.L.a * (.3 + .7*Math.abs(Math.sin(s.p + t/1000*s.s*.6)));
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.283); x.fill();
+    }
+    requestAnimationFrame(draw);
+  })(performance.now());
 })();
 
 /* ---------- pendolo ---------- */
