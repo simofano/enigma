@@ -117,15 +117,17 @@
   #playBtn svg{width:34px;height:34px;margin-left:5px;fill:#5a2a12}
 
   /* sottotitoli */
-  #subs{width:100%;max-width:520px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
-  #prevLine{font-size:15px;color:rgba(243,236,255,.38);min-height:21px;transition:opacity .4s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #subs{position:relative;width:100%;max-width:520px;text-align:center;padding-top:40px}
+  .oldLine{position:absolute;left:0;right:0;margin:0;transform-origin:50% 0;pointer-events:none;will-change:transform,opacity}
   .cur{font-family:Fraunces,serif;font-weight:600;font-size:clamp(22px,6.4vw,30px);line-height:1.22;min-height:76px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 .28em}
   .cur .w{opacity:.25;transform:translateY(6px);display:inline-block;transition:opacity .35s, transform .45s var(--ease-out), color .35s, text-shadow .35s}
   .cur .w.on{opacity:1;transform:none;color:var(--cream);text-shadow:0 0 18px rgba(255,207,107,.45)}
-  .cur .notes{font-size:26px;color:var(--gold);letter-spacing:.3em;opacity:.8;animation:bob 1.2s ease-in-out infinite alternate}
-  @keyframes bob{to{transform:translateY(-6px)}}
+  .cur .notes{display:inline-flex;gap:.5em;font-size:42px;line-height:1;color:var(--gold);text-shadow:0 0 18px rgba(255,207,107,.5)}
+  .cur .notes i{font-style:normal;display:inline-block;animation:noteFloat 1.8s ease-in-out infinite}
+  .cur .notes i:nth-child(2){animation-delay:-.6s;font-size:1.15em}
+  .cur .notes i:nth-child(3){animation-delay:-1.2s}
+  @keyframes noteFloat{0%,100%{transform:translateY(6px) rotate(-12deg)}50%{transform:translateY(-12px) rotate(10deg) scale(1.1)}}
   .lineIn{animation:fadeUp .5s var(--ease-out)}
-  .flyLine{position:fixed;margin:0;z-index:4;pointer-events:none;transform-origin:50% 50%;will-change:transform,opacity}
   .bar{width:min(100%,360px);height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
   .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold2),var(--gold));border-radius:2px}
   .eq{display:flex;gap:4px;height:18px;align-items:flex-end}
@@ -239,7 +241,6 @@
 
   <div class="view" id="vPlay">
     <div id="subs">
-      <div id="prevLine"></div>
       <div id="curLine" class="cur"></div>
     </div>
     <div class="eq" id="eq"><span></span><span></span><span></span><span></span></div>
@@ -391,7 +392,7 @@ gift.addEventListener('pointerdown', () => nudge((Math.random() < .5 ? -1 : 1) *
 function show(id){ document.querySelectorAll('.view').forEach(v => v.classList.toggle('show', v.id === id)); }
 
 /* ---------- audio + sottotitoli ---------- */
-const curLine = $('#curLine'), prevLine = $('#prevLine'), prog = $('#prog');
+const curLine = $('#curLine'), prog = $('#prog');
 let lineIdx = -2, raf = 0;
 /* Riga attiva; se la pausa prima della riga successiva è breve (< 1 s) la riga resta visibile fino a lì. */
 function lineAt(t){
@@ -403,43 +404,45 @@ function lineAt(t){
   return -1;
 }
 let shownIdx = -1;   // riga mostrata in grande in questo momento
-const lineText = j => LYRICS[j][2].map(x => x[0]).join(' ');
 function lastDone(t){ for (let j = LYRICS.length - 1; j >= 0; j--) if (t >= LYRICS[j][1]) return j; return -1; }
-function ghostOf(el){
-  const r = el.getBoundingClientRect(), g = el.cloneNode(true);
-  g.removeAttribute('id'); g.classList.remove('lineIn'); g.classList.add('flyLine');
-  Object.assign(g.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
-  document.body.appendChild(g); return [g, r];
+/* Riga precedente: è la STESSA riga appena cantata, che scivola indietro (si rimpicciolisce, sale e sbiadisce)
+   e poi resta lì così com'è, senza cambiare. Quando arriva la riga dopo, sale ancora un po' e svanisce. */
+const subs = $('#subs'), PREV_H = 40, K = .52, NOTES = '<span class="notes"><i>♪</i><i>♫</i><i>♪</i></span>';
+let prevIdx = -1;
+function clearOld(animated){
+  subs.querySelectorAll('.oldLine').forEach(el => {
+    if (!animated){ el.remove(); return; }
+    if (el.classList.contains('leaving')) return;   // sta già svanendo
+    el.classList.add('leaving');
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate([{transform: el.dataset.t, opacity: .42}, {transform: `translateY(${parseFloat(el.dataset.dy) - 22}px) scale(${K * .85})`, opacity: 0}],
+      {duration: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'}).finished.then(() => el.remove(), () => el.remove());
+  });
 }
-/* La riga appena cantata scivola indietro: si rimpicciolisce, sale e sbiadisce fino al posto della riga precedente. */
-function flyBack(newPrevText){
-  const [oldPrev] = prevLine.textContent ? ghostOf(prevLine) : [null];
-  const [g, r] = ghostOf(curLine);
-  prevLine.textContent = newPrevText;
-  const pr = prevLine.getBoundingClientRect();
-  const k = parseFloat(getComputedStyle(prevLine).fontSize) / parseFloat(getComputedStyle(curLine).fontSize);
-  const dx = (pr.left + pr.width / 2) - (r.left + r.width / 2);
-  const dy = (pr.top + pr.height / 2) - (r.top + r.height / 2);
-  const D = 700, E = 'cubic-bezier(.4,0,.2,1)';
-  g.animate([
-    {transform: 'none'},
-    {transform: `translate(${dx}px,${dy}px) scale(${k})`}
-  ], {duration: D, easing: E, fill: 'forwards'}).finished.then(() => g.remove());
-  g.animate([{opacity: 1}, {opacity: .45, offset: .6}, {opacity: 0}], {duration: D, fill: 'forwards'});
-  prevLine.animate([{opacity: 0}, {opacity: 0, offset: .6}, {opacity: 1}], {duration: D, easing: 'ease-out'});
-  if (oldPrev) oldPrev.animate([{transform: 'none', opacity: 1}, {transform: 'translateY(-18px) scale(.92)', opacity: 0}],
-    {duration: D * .8, easing: E, fill: 'forwards'}).finished.then(() => oldPrev.remove());
+function makeOld(idx, fromCur){
+  let el;
+  if (fromCur) el = curLine.cloneNode(true);
+  else { el = document.createElement('div'); el.className = 'cur';
+         el.innerHTML = LYRICS[idx][2].map(([w]) => `<span class="w on">${w}</span>`).join(''); }
+  el.removeAttribute('id'); el.classList.remove('lineIn'); el.classList.add('oldLine');
+  el.style.top = curLine.offsetTop + 'px';
+  subs.appendChild(el);
+  const dy = PREV_H - curLine.offsetHeight * K - curLine.offsetTop;
+  el.dataset.dy = dy; el.dataset.t = `translateY(${dy}px) scale(${K})`;
+  if (fromCur) el.animate([{transform: 'none', opacity: 1}, {transform: el.dataset.t, opacity: .42}],
+    {duration: 700, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'});
+  else { el.style.transform = el.dataset.t; el.style.opacity = .42; }
 }
 function renderLine(i){
   const t = song.currentTime;
   const p = i >= 0 ? i - 1 : lastDone(t);
-  const newPrev = p >= 0 ? lineText(p) : '';
-  if (newPrev !== prevLine.textContent){
-    if (!reduce && p >= 0 && p === shownIdx) flyBack(newPrev);
-    else prevLine.textContent = newPrev;
+  if (p !== prevIdx){
+    clearOld(!reduce);
+    if (p >= 0) makeOld(p, !reduce && p === shownIdx);
+    prevIdx = p;
   }
   curLine.classList.remove('lineIn'); void curLine.offsetWidth; curLine.classList.add('lineIn');
-  if (i < 0){ curLine.innerHTML = '<span class="notes">♪ ♫ ♪</span>'; }
+  if (i < 0){ curLine.innerHTML = NOTES; }
   else { curLine.innerHTML = LYRICS[i][2].map(([w]) => `<span class="w">${w}</span>`).join(''); }
   shownIdx = i;
 }
@@ -478,8 +481,8 @@ $('#answerAgainBtn').addEventListener('click', play);
 $('#stopBtn').addEventListener('click', () => {
   if (!song.paused){
     song.pause(); song.currentTime = 0; cancelAnimationFrame(raf);
-    lineIdx = -2; shownIdx = -1; prevLine.textContent = '';
-    curLine.innerHTML = '<span class="notes">♪ ♫ ♪</span>'; prog.style.width = '0%';
+    lineIdx = -2; shownIdx = -1; prevIdx = -1; clearOld(false);
+    curLine.innerHTML = NOTES; prog.style.width = '0%';
     $('#stopBtn').textContent = '▶ Play'; $('#vPlay').classList.add('paused');
   } else play();
 });
