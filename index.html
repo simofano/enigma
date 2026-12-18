@@ -283,8 +283,9 @@ const LYRICS = [
   [53.8,56.9,[["Se",53.82],["non",54.32],["hai",54.56],["capito",54.72],["mettila",55.92],["a",56.16],["fuoco,",56.52]]],
   [56.9,63.5,[["ma",56.95],["attento",57.06],["però",57.96],["fai",58.34],["che",59.6],["valga",59.98],["il",60.66],["gioco",61.1]]],
 ];
-/* La risposta non è scritta in chiaro: si confronta un codice delle prime 6 lettere. */
-const ANSWER_CODE = 3385040234;
+/* La risposta non è scritta in chiaro: si confronta un codice della parola intera.
+   Valgono solo "candela", "una candela", "la candela" (maiuscole e spazi non contano). */
+const ANSWER_CODE = 2851092561;
 
 const $ = s => document.querySelector(s);
 const song = $('#song');
@@ -413,7 +414,7 @@ $('#lyricsClose').addEventListener('click', () => $('#lyrics').classList.remove(
 function code(s){ let h = 0x811c9dc5; for (const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
 function norm(s){
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ')
-    .split(/\s+/).filter(x => x && !['una','un','la','le','il','lo','l','e','sono','una','di'].includes(x)).join('');
+    .trim().split(/\s+/).filter((x, i, a) => !(i === 0 && a.length > 1 && ['una','la'].includes(x))).join(' ');
 }
 const WRONG = ['Mmm… non è questa. Riprova!', 'Fuochino… o forse no. Ascolta bene!', 'Non ancora! Pensa a cosa si consuma…', 'Quasi! Rileggi il testo con calma.'];
 let tries = 0;
@@ -421,7 +422,7 @@ $('#form').addEventListener('submit', e => {
   e.preventDefault();
   const v = norm($('#answer').value);
   if (!v) return;
-  if (code(v.slice(0, 6)) === ANSWER_CODE){ $('#answer').blur(); win(); }
+  if (code(v) === ANSWER_CODE){ $('#answer').blur(); win(); }
   else {
     const f = $('#form'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
     $('#msg').textContent = WRONG[tries++ % WRONG.length];
