@@ -75,6 +75,11 @@
   #floor{position:absolute;left:50%;bottom:6px;width:80%;height:40px;transform:translateX(-50%);border-radius:50%;
     background:radial-gradient(closest-side,rgba(255,207,107,.14),rgba(255,207,107,0))}
 
+  /* scritta iniziale, in mezzo allo schermo tra il pacco e il tasto play */
+  #introHint{position:absolute;left:16px;right:16px;bottom:9%;text-align:center;z-index:4;pointer-events:none;
+    font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:clamp(20px,5.6vw,26px);color:var(--cream);
+    text-shadow:0 2px 16px rgba(0,0,0,.5);opacity:0;animation:fadeUp 1s .6s var(--ease-out) forwards;transition:opacity .5s,transform .5s}
+  #introHint.gone{opacity:0 !important;transform:translateY(-10px);animation:none}
   /* candela */
   #candle{position:absolute;width:30px;opacity:0;pointer-events:none;z-index:5;will-change:transform;transform-origin:50% -27px}
   #candle .wax{width:30px;height:70px;border-radius:6px 6px 4px 4px;position:relative;
@@ -91,7 +96,7 @@
   @keyframes halo{to{transform:scale(1.15);opacity:.8}}
 
   /* ---------- PANNELLO ---------- */
-  #panel{position:relative;z-index:3;flex:0 0 auto;min-height:276px;padding:8px 20px 22px}
+  #panel{position:relative;z-index:16;flex:0 0 auto;min-height:276px;padding:8px 20px 22px}
   .view{position:absolute;inset:8px 20px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
     opacity:0;transform:translateY(16px);pointer-events:none;visibility:hidden;transition:opacity .6s var(--ease-out),transform .6s var(--ease-out),visibility 0s .6s}
   .view > *{flex-shrink:0}
@@ -138,26 +143,38 @@
   .pop:nth-child(2){animation-delay:.12s}
   @keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
 
-  form{display:flex;gap:10px;width:100%;max-width:380px}
+  form{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;width:100%;max-width:380px}
   #answer{flex:1;min-width:0;font:600 18px Nunito,sans-serif;padding:14px 18px;border-radius:999px;border:0;outline:0;color:var(--ink);
     background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25);transition:box-shadow .25s}
   #answer:focus{box-shadow:inset 0 0 0 2px var(--gold)}
   #answer::placeholder{color:rgba(243,236,255,.45)}
   .shake{animation:shake .5s}
   @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
-  #msg{min-height:22px;font-size:15px;color:#ffb3c0;text-align:center;transition:opacity .3s}
+  #msg{grid-column:1;min-height:24px;font-size:17px;font-weight:800;color:#ffb3c0;text-align:center;transition:opacity .3s}
   .link{background:none;border:0;color:var(--muted);font:600 14px Nunito,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-  #lyrics{position:fixed;inset:auto 12px 12px 12px;z-index:20;max-height:70dvh;overflow:auto;padding:22px 20px 18px;border-radius:22px;
-    background:rgba(20,16,48,.94);backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.5);
-    transform:translateY(110%);transition:transform .55s var(--ease-out)}
-  #lyrics.show{transform:none}
-  #lyrics p{font-family:Fraunces,serif;font-size:18px;line-height:1.55;text-align:center}
-  #lyrics .btn{display:block;margin:16px auto 0}
 
-  .win h2{font-family:Fraunces,serif;font-size:clamp(30px,9vw,44px);line-height:1.05;text-align:center}
-  .win h2 em{color:var(--gold);font-style:italic;font-weight:500}
-  .win .auguri{display:inline-block;margin-top:6px;font-family:Fraunces,serif;font-size:22px;color:var(--gold)}
-  .win p{text-align:center;color:var(--muted);font-size:16px;max-width:340px;line-height:1.45}
+  /* mostriciattolo che parla */
+  .win{gap:4px;justify-content:flex-end}
+  .talkrow{display:flex;align-items:flex-end;gap:10px;width:100%;max-width:400px}
+  .talkrow .side{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:6px}
+  .talkrow .side .btn{white-space:nowrap;padding:12px 16px;font-size:15px}
+  #monster{flex:0 0 auto;width:min(44vw,175px);margin-left:-4px;transform-origin:50% 100%}
+  #monster img{display:block;width:100%;transform:scaleX(-1);filter:drop-shadow(0 8px 10px rgba(0,0,0,.4));
+    transform-origin:50% 100%;will-change:transform}
+  /* il movimento del mostro è calcolato in JavaScript (vedi "il mostriciattolo parla") */
+  #bubble{position:relative;width:100%;max-width:400px;margin-bottom:14px;padding:12px 16px 13px;border-radius:20px;opacity:0;transform-origin:35% 120%;
+    background:rgba(30,22,72,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:inset 0 0 0 1.5px rgba(255,246,228,.45), 0 10px 30px rgba(0,0,0,.3);font-size:15px;line-height:1.35;color:var(--ink)}
+  #bubble::before{content:"";position:absolute;left:min(30vw,122px);bottom:-9px;width:18px;height:18px;transform:rotate(45deg) skew(12deg,12deg);
+    background:inherit;box-shadow:1.5px 1.5px 0 0 rgba(255,246,228,.45);border-radius:0 0 4px 0}
+  #bubble .l{display:block}
+  #bubble .l:first-child{font-family:Fraunces,serif;font-weight:600;font-size:clamp(24px,7vw,30px);line-height:1.1;margin-bottom:6px}
+  #bubble .pom{font-weight:800;letter-spacing:.03em}
+  #bubble .fede{color:var(--gold);font-style:italic;font-weight:500}
+  #bubble .ch{opacity:0;transition:opacity .12s}
+  #bubble .ch.on{opacity:1}
+  #auguri{font-family:Fraunces,serif;font-weight:600;font-size:clamp(30px,9vw,40px);color:var(--gold);opacity:0;
+    text-shadow:0 0 24px rgba(255,207,107,.45)}
 
   #fx{position:fixed;inset:0;z-index:15;pointer-events:none}
   .balloon{position:fixed;bottom:-160px;z-index:14;pointer-events:none;will-change:transform}
@@ -202,6 +219,7 @@
       </div>
     </div>
   </div>
+  <p id="introHint">Alza il volume e premi play</p>
   <div id="candle" aria-hidden="true">
     <div class="halo"></div>
     <div class="flame"></div>
@@ -214,7 +232,6 @@
     <button id="playBtn" aria-label="Ascolta la canzone">
       <svg viewBox="0 0 24 24"><path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5Z"/></svg>
     </button>
-    <p class="hint">Alza il volume e premi play</p>
   </div>
 
   <div class="view" id="vPlay">
@@ -225,8 +242,7 @@
     <div class="eq" id="eq"><span></span><span></span><span></span><span></span></div>
     <div class="bar"><i id="prog"></i></div>
     <div class="btns ctrls">
-      <button class="btn ghost sm" id="pauseBtn">❚❚ Pausa</button>
-      <button class="btn ghost sm" id="restartBtn">↺ Ricomincia</button>
+      <button class="btn ghost sm" id="stopBtn">■ Stop</button>
       <button class="btn sm" id="gotItPlayBtn" hidden>Ho capito!</button>
     </div>
   </div>
@@ -240,29 +256,28 @@
   </div>
 
   <div class="view" id="vAnswer">
-    <p class="hint">Scrivi la tua risposta</p>
     <form id="form" autocomplete="off">
-      <input id="answer" type="text" placeholder="È una…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <input id="answer" type="text" placeholder="Cos'è..." autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
       <button class="btn" type="submit">Prova</button>
+      <div id="msg"></div>
     </form>
-    <div id="msg"></div>
     <div class="btns">
       <button class="link" id="answerAgainBtn">Riascolta la canzone</button>
-      <button class="link" id="lyricsBtn">Rileggi il testo</button>
     </div>
   </div>
 
   <div class="view win" id="vWin">
-    <h2>Grande <em>Fede!</em></h2>
-    <p>50 anni: un esperimento riuscito…<br>più o meno!<br><strong class="auguri">Auguri!</strong></p>
-    <button class="btn ghost" id="partyBtn">🎉 Ancora festa!</button>
+    <div id="bubble" data-lines='[["Grande ",["Fede!","fede"]],["50 anni: un esperimento riuscito…"],[["PIÙ O MENO","pom"]]]'></div>
+    <div class="talkrow">
+      <div id="monster"><img src="mostro.png" alt="Il mostriciattolo verde" draggable="false"></div>
+      <div class="side">
+        <div id="auguri">Auguri!</div>
+        <button class="btn ghost" id="partyBtn">🎉 Ancora festa!</button>
+      </div>
+    </div>
   </div>
 </section>
 
-<div id="lyrics" role="dialog" aria-label="Testo della canzone">
-  <p id="lyricsText"></p>
-  <button class="btn ghost" id="lyricsClose">Chiudi</button>
-</div>
 
 <canvas id="fx"></canvas>
 <audio id="song" src="canzone.mp3" preload="auto" playsinline></audio>
@@ -287,6 +302,9 @@ const LYRICS = [
 ];
 /* La risposta non è scritta in chiaro: si confronta un codice della parola intera.
    Valgono solo "candela", "una candela", "la candela" (maiuscole e spazi non contano). */
+/* PROVA: true = il bottone "Ho capito!" c'è già al primo ascolto (comodo per provare il finale).
+   Prima di dare la pagina a Federico rimettere false: allora compare solo dal secondo ascolto. */
+const HO_CAPITO_SUBITO = true;
 const ANSWER_CODE = 2851092561;
 
 const $ = s => document.querySelector(s);
@@ -421,11 +439,12 @@ function loop(){
   raf = requestAnimationFrame(loop);
 }
 function play(){
+  $('#introHint').classList.add('gone');
   show('vPlay'); lineIdx = -2;
   song.currentTime = 0;
   const p = song.play(); if (p) p.catch(() => {});
-  $('#vPlay').classList.remove('paused'); $('#pauseBtn').textContent = '❚❚ Pausa';
-  $('#gotItPlayBtn').hidden = !heardOnce;
+  $('#vPlay').classList.remove('paused'); $('#stopBtn').textContent = '■ Stop';
+  $('#gotItPlayBtn').hidden = !(heardOnce || HO_CAPITO_SUBITO);
   cancelAnimationFrame(raf); loop();
   nudge(.5);
 }
@@ -439,19 +458,20 @@ song.addEventListener('ended', () => {
 $('#playBtn').addEventListener('click', play);
 $('#againBtn').addEventListener('click', play);
 $('#answerAgainBtn').addEventListener('click', play);
-$('#pauseBtn').addEventListener('click', () => {
-  if (song.paused){ song.play(); $('#pauseBtn').textContent = '❚❚ Pausa'; $('#vPlay').classList.remove('paused'); }
-  else { song.pause(); $('#pauseBtn').textContent = '▶ Riprendi'; $('#vPlay').classList.add('paused'); }
+/* Stop: ferma la canzone e la riporta all'inizio (niente pausa, così non si può fermare per leggere).
+   Da fermo il bottone diventa Play e fa ripartire la canzone da capo. */
+$('#stopBtn').addEventListener('click', () => {
+  if (!song.paused){
+    song.pause(); song.currentTime = 0; cancelAnimationFrame(raf);
+    lineIdx = -2; shownIdx = -1; prevLine.textContent = '';
+    curLine.innerHTML = '<span class="notes">♪ ♫ ♪</span>'; prog.style.width = '0%';
+    $('#stopBtn').textContent = '▶ Play'; $('#vPlay').classList.add('paused');
+  } else play();
 });
-$('#restartBtn').addEventListener('click', play);
 function toAnswer(){ song.pause(); cancelAnimationFrame(raf); show('vAnswer'); setTimeout(() => $('#answer').focus(), 450); }
 $('#gotItBtn').addEventListener('click', toAnswer);
 $('#gotItPlayBtn').addEventListener('click', toAnswer);
 
-/* ---------- testo completo ---------- */
-$('#lyricsText').innerHTML = LYRICS.map(l => l[2].map(x => x[0]).join(' ')).join('<br>');
-$('#lyricsBtn').addEventListener('click', () => $('#lyrics').classList.add('show'));
-$('#lyricsClose').addEventListener('click', () => $('#lyrics').classList.remove('show'));
 
 /* ---------- verifica risposta ---------- */
 function code(s){ let h = 0x811c9dc5; for (const ch of s){ h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; }
@@ -459,8 +479,12 @@ function norm(s){
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ')
     .trim().split(/\s+/).filter((x, i, a) => !(i === 0 && a.length > 1 && ['una','la'].includes(x))).join(' ');
 }
-const WRONG = ['Mmm… non è questa. Riprova!', 'Fuochino… o forse no. Ascolta bene!', 'Non ancora! Pensa a cosa si consuma…', 'Quasi! Rileggi il testo con calma.'];
-let tries = 0;
+const WRONG = ['Ma icchè tu dici?!', 'Gnamooo si fa tardi!', 'Sieeeeee', 'Non ci siamo...', 'Da te non me l\'aspettavo!'];
+let lastWrong = -1;
+function nextWrong(){   // frase a caso, mai la stessa di prima (anche se la risposta è uguale)
+  let i; do { i = Math.floor(Math.random() * WRONG.length); } while (i === lastWrong);
+  lastWrong = i; return WRONG[i];
+}
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
   const v = norm($('#answer').value);
@@ -468,7 +492,8 @@ $('#form').addEventListener('submit', e => {
   if (code(v) === ANSWER_CODE){ $('#answer').blur(); win(); }
   else {
     const f = $('#form'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
-    $('#msg').textContent = WRONG[tries++ % WRONG.length];
+    const msg = $('#msg'); msg.textContent = nextWrong();
+    msg.animate([{opacity:0, transform:'translateY(6px) scale(.9)'}, {opacity:1, transform:'none'}], {duration:300, easing:'ease-out'});
     nudge(1.4);
     if (navigator.vibrate) navigator.vibrate(120);
   }
@@ -559,6 +584,7 @@ async function win(){
   const gr = gift.getBoundingClientRect();
   party(gr.left + gr.width/2, gr.top + gr.height*.3);
   show('vWin');
+  monsterTalk();
 }
 
 /* ---------- coriandoli + palloncini ---------- */
@@ -609,7 +635,70 @@ function party(x, y){
   balloon('0', {x:60, s:92, c:'#ffcf6b', dur:9400, delay:420});
   for (let i = 0; i < 16; i++) balloon('', {delay: i * 260});
 }
-$('#partyBtn').addEventListener('click', () => party(innerWidth/2, innerHeight*.45));
+$('#partyBtn').addEventListener('click', () => {
+  party(innerWidth/2, innerHeight*.45);
+  $('#monster').animate([{transform:'none'},{transform:'translateY(-34px)', offset:.4},{transform:'translate(3%,-10px)', offset:.75},{transform:'none'}],
+    {duration:700, easing:'ease-out'});
+});
+
+/* ---------- il mostriciattolo parla ---------- */
+(() => {   // prepara la nuvoletta: ogni lettera è nascosta e compare una alla volta
+  const b = $('#bubble');
+  b.innerHTML = JSON.parse(b.dataset.lines).map(line => '<span class="l">' + line.map(seg => {
+    const [txt, cls] = Array.isArray(seg) ? seg : [seg, ''];
+    const chars = [...txt].map(c => `<span class="ch">${c}</span>`).join('');
+    return cls ? `<span class="${cls}">${chars}</span>` : chars;
+  }).join('') + '</span>').join('');
+})();
+/* Movimento come nei video: è come se qualcuno trascinasse il ritaglio col mouse, a strappi.
+   Spinte rapide (2-5 fotogrammi) verso punti a caso, una dopo l'altra senza pause.
+   Il mostro resta sempre dritto e si muove solo mentre parla. */
+const mImg = $('#monster img');
+let mTalking = false;
+const mv = {x:0, y:0, fx:0, fy:0, tx:0, ty:0, start:0, dur:1, next:0};
+const rnd = (a, b) => a + Math.random() * (b - a);
+(function monsterLoop(now){
+  if (mTalking && now >= mv.next){           // nuova spinta (solo mentre parla; da fermo resta immobile)
+    const ampX = 5, ampY = 2.5;
+    mv.fx = mv.x; mv.fy = mv.y;
+    let tx, ty;                               // punto a caso, ma sempre abbastanza lontano da quello attuale
+    do { tx = rnd(-ampX, ampX); ty = rnd(-ampY, ampY); } while (Math.hypot(tx - mv.x, (ty - mv.y) * 2) < ampX * .6);
+    mv.tx = tx; mv.ty = ty;
+    mv.start = now; mv.dur = rnd(60, 170);
+    mv.next = now + mv.dur;                    // nessuna pausa: la spinta successiva parte subito
+  }
+  const p = Math.min(1, (now - mv.start) / mv.dur), e = p;                       // velocità costante, senza frenata
+  mv.x = mv.fx + (mv.tx - mv.fx) * e; mv.y = mv.fy + (mv.ty - mv.fy) * e;
+  mImg.style.transform = `translate(${mv.x.toFixed(2)}%,${mv.y.toFixed(2)}%) scaleX(-1)`;
+  requestAnimationFrame(monsterLoop);
+})(performance.now());
+async function monsterTalk(){
+  const m = $('#monster'), b = $('#bubble'), chars = [...b.querySelectorAll('.ch')], aug = $('#auguri');
+  chars.forEach(c => c.classList.remove('on'));
+  m.animate([
+    {transform:'translateX(-130%)', opacity:0},
+    {transform:'translate(-20%,-26px)', opacity:1, offset:.65},
+    {transform:'translate(4%,-6px)', offset:.85},
+    {transform:'none', opacity:1}
+  ], {duration:900, easing:'ease-out', fill:'backwards'});
+  await wait(800);
+  b.style.opacity = 1;
+  b.animate([{transform:'scale(.2)', opacity:0}, {transform:'scale(1.05)', opacity:1, offset:.7}, {transform:'none', opacity:1}],
+    {duration:450, easing:'ease-out'});
+  await wait(350);
+  m.classList.add('talking'); mTalking = true; mv.next = 0;
+  for (const c of chars){
+    c.classList.add('on');
+    const ch = c.textContent;
+    await wait(ch === ' ' ? 30 : /[…!:,]/.test(ch) ? 260 : 55);
+    if (c.parentElement.lastElementChild === c && c.closest('.l').lastElementChild.contains(c)) await wait(250);
+  }
+  m.classList.remove('talking'); mTalking = false;
+  Object.assign(mv, {fx: mv.x, fy: mv.y, tx: 0, ty: 0, start: performance.now(), dur: 120});   // ultimo scatto al centro, poi fermo
+  await wait(250);
+  aug.animate([{opacity:0, transform:'translateY(14px) scale(.8)'}, {opacity:1, transform:'scale(1.1)', offset:.6}, {opacity:1, transform:'none'}],
+    {duration:650, easing:'ease-out', fill:'forwards'});
+}
 
 layout();
 </script>
