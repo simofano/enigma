@@ -111,12 +111,13 @@
   /* sottotitoli */
   #subs{width:100%;max-width:520px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
   #prevLine{font-size:15px;color:rgba(243,236,255,.38);min-height:21px;transition:opacity .4s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #curLine{font-family:Fraunces,serif;font-weight:600;font-size:clamp(22px,6.4vw,30px);line-height:1.22;min-height:76px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 .28em}
-  #curLine .w{opacity:.25;transform:translateY(6px);display:inline-block;transition:opacity .35s, transform .45s var(--ease-out), color .35s, text-shadow .35s}
-  #curLine .w.on{opacity:1;transform:none;color:var(--cream);text-shadow:0 0 18px rgba(255,207,107,.45)}
-  #curLine .notes{font-size:26px;color:var(--gold);letter-spacing:.3em;opacity:.8;animation:bob 1.2s ease-in-out infinite alternate}
+  .cur{font-family:Fraunces,serif;font-weight:600;font-size:clamp(22px,6.4vw,30px);line-height:1.22;min-height:76px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 .28em}
+  .cur .w{opacity:.25;transform:translateY(6px);display:inline-block;transition:opacity .35s, transform .45s var(--ease-out), color .35s, text-shadow .35s}
+  .cur .w.on{opacity:1;transform:none;color:var(--cream);text-shadow:0 0 18px rgba(255,207,107,.45)}
+  .cur .notes{font-size:26px;color:var(--gold);letter-spacing:.3em;opacity:.8;animation:bob 1.2s ease-in-out infinite alternate}
   @keyframes bob{to{transform:translateY(-6px)}}
   .lineIn{animation:fadeUp .5s var(--ease-out)}
+  .flyLine{position:fixed;margin:0;z-index:4;pointer-events:none;transform-origin:50% 50%;will-change:transform,opacity}
   .bar{width:min(100%,360px);height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
   .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold2),var(--gold));border-radius:2px}
   .eq{display:flex;gap:4px;height:18px;align-items:flex-end}
@@ -218,7 +219,7 @@
   <div class="view" id="vPlay">
     <div id="subs">
       <div id="prevLine"></div>
-      <div id="curLine"></div>
+      <div id="curLine" class="cur"></div>
     </div>
     <div class="eq" id="eq"><span></span><span></span><span></span><span></span></div>
     <div class="bar"><i id="prog"></i></div>
@@ -358,14 +359,55 @@ function show(id){ document.querySelectorAll('.view').forEach(v => v.classList.t
 /* ---------- audio + sottotitoli ---------- */
 const curLine = $('#curLine'), prevLine = $('#prevLine'), prog = $('#prog');
 let lineIdx = -2, raf = 0;
-function lineAt(t){ for (let i = 0; i < LYRICS.length; i++){ if (t >= LYRICS[i][0] && t < LYRICS[i][1]) return i; } return -1; }
+/* Riga attiva; se la pausa prima della riga successiva è breve (< 1 s) la riga resta visibile fino a lì. */
+function lineAt(t){
+  for (let i = LYRICS.length - 1; i >= 0; i--){
+    if (t < LYRICS[i][0]) continue;
+    const next = LYRICS[i + 1], end = next && next[0] - LYRICS[i][1] < 1 ? next[0] : LYRICS[i][1];
+    return t < end ? i : -1;
+  }
+  return -1;
+}
+let shownIdx = -1;   // riga mostrata in grande in questo momento
+const lineText = j => LYRICS[j][2].map(x => x[0]).join(' ');
+function lastDone(t){ for (let j = LYRICS.length - 1; j >= 0; j--) if (t >= LYRICS[j][1]) return j; return -1; }
+function ghostOf(el){
+  const r = el.getBoundingClientRect(), g = el.cloneNode(true);
+  g.removeAttribute('id'); g.classList.remove('lineIn'); g.classList.add('flyLine');
+  Object.assign(g.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
+  document.body.appendChild(g); return [g, r];
+}
+/* La riga appena cantata scivola indietro: si rimpicciolisce, sale e sbiadisce fino al posto della riga precedente. */
+function flyBack(newPrevText){
+  const [oldPrev] = prevLine.textContent ? ghostOf(prevLine) : [null];
+  const [g, r] = ghostOf(curLine);
+  prevLine.textContent = newPrevText;
+  const pr = prevLine.getBoundingClientRect();
+  const k = parseFloat(getComputedStyle(prevLine).fontSize) / parseFloat(getComputedStyle(curLine).fontSize);
+  const dx = (pr.left + pr.width / 2) - (r.left + r.width / 2);
+  const dy = (pr.top + pr.height / 2) - (r.top + r.height / 2);
+  const D = 700, E = 'cubic-bezier(.4,0,.2,1)';
+  g.animate([
+    {transform: 'none'},
+    {transform: `translate(${dx}px,${dy}px) scale(${k})`}
+  ], {duration: D, easing: E, fill: 'forwards'}).finished.then(() => g.remove());
+  g.animate([{opacity: 1}, {opacity: .45, offset: .6}, {opacity: 0}], {duration: D, fill: 'forwards'});
+  prevLine.animate([{opacity: 0}, {opacity: 0, offset: .6}, {opacity: 1}], {duration: D, easing: 'ease-out'});
+  if (oldPrev) oldPrev.animate([{transform: 'none', opacity: 1}, {transform: 'translateY(-18px) scale(.92)', opacity: 0}],
+    {duration: D * .8, easing: E, fill: 'forwards'}).finished.then(() => oldPrev.remove());
+}
 function renderLine(i){
+  const t = song.currentTime;
+  const p = i >= 0 ? i - 1 : lastDone(t);
+  const newPrev = p >= 0 ? lineText(p) : '';
+  if (newPrev !== prevLine.textContent){
+    if (!reduce && p >= 0 && p === shownIdx) flyBack(newPrev);
+    else prevLine.textContent = newPrev;
+  }
   curLine.classList.remove('lineIn'); void curLine.offsetWidth; curLine.classList.add('lineIn');
   if (i < 0){ curLine.innerHTML = '<span class="notes">♪ ♫ ♪</span>'; }
   else { curLine.innerHTML = LYRICS[i][2].map(([w]) => `<span class="w">${w}</span>`).join(''); }
-  let p = i; if (p < 0){ for (let j = LYRICS.length - 1; j >= 0; j--) if (song.currentTime >= LYRICS[j][1]) { p = j + 1; break; } }
-  const prev = (i >= 0 ? i : p) - 1;
-  prevLine.textContent = prev >= 0 && prev < LYRICS.length && i >= 0 ? LYRICS[prev][2].map(x => x[0]).join(' ') : '';
+  shownIdx = i;
 }
 function loop(){
   const t = song.currentTime, i = lineAt(t);
